@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KlaimAI — Demo Prototipe (Light)</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F0F4F8;
+    --surface: #FFFFFF;
+    --surface2: #F7F9FC;
+    --border: #E2E8F0;
+    --border2: #CBD5E1;
+    --accent: #0D9E5C;
+    --accent2: #059047;
+    --accent-dim: rgba(13,158,92,0.08);
+    --accent-vivid: #10B870;
+    --white: #1A2E22;
+    --muted: #64748B;
+    --dim: #94A3B8;
+    --red: #E53E6A;
+    --orange: #E8760A;
+    --blue: #2563EB;
+    --purple: #7C3AED;
+    --yellow: #D97706;
+    --wa-green: #128C7E;
+    --wa-bg: #ECE5DD;
+    --wa-surface: #075E54;
+    --wa-bubble-in: #FFFFFF;
+    --wa-bubble-out: #DCF8C6;
+    --wa-text-in: #111B21;
+    --wa-text-out: #111B21;
+    --wa-muted: #667781;
+    --wa-header: #128C7E;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Plus Jakarta Sans',sans-serif; background:var(--bg); color:var(--white); min-height:100vh; overflow-x:hidden; }
+
+  /* ── LAYOUT ── */
+  .app { display:grid; grid-template-columns:320px 1fr; grid-template-rows:64px 1fr; height:100vh; }
+
+  /* ── TOPBAR ── */
+  .topbar {
+    grid-column:1/-1;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:0 24px;
+    background:rgba(255,255,255,0.95);
+    border-bottom:1px solid var(--border);
+    backdrop-filter:blur(20px);
+    position:relative; z-index:10;
+    box-shadow:0 1px 3px rgba(0,0,0,0.06);
+  }
+  .logo { font-family:'Syne',sans-serif; font-size:18px; font-weight:800; color:var(--accent); display:flex; align-items:center; gap:8px; }
+  .logo-dot { width:8px; height:8px; border-radius:50%; background:var(--accent); animation:blink 2s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .topbar-badges { display:flex; gap:8px; }
+  .badge { font-family:'DM Mono',monospace; font-size:10px; padding:4px 10px; border-radius:4px; border:1px solid var(--border2); color:var(--muted); background:var(--surface2); }
+  .badge.live { color:var(--accent); border-color:rgba(13,158,92,.35); background:var(--accent-dim); }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    background:var(--surface);
+    border-right:1px solid var(--border);
+    display:flex; flex-direction:column;
+    overflow:hidden;
+    box-shadow:1px 0 4px rgba(0,0,0,0.04);
+  }
+  .sidebar-header { padding:20px 16px 12px; border-bottom:1px solid var(--border); }
+  .sidebar-title { font-family:'Syne',sans-serif; font-size:12px; font-weight:700; letter-spacing:2px; color:var(--dim); text-transform:uppercase; }
+  .scenario-list { flex:1; overflow-y:auto; padding:8px; }
+  .scenario-item {
+    padding:12px; border-radius:10px; margin-bottom:4px; cursor:pointer;
+    border:1px solid transparent; transition:all .2s;
+  }
+  .scenario-item:hover { background:var(--surface2); border-color:var(--border); }
+  .scenario-item.active { background:var(--accent-dim); border-color:rgba(13,158,92,.25); }
+  .scenario-name { font-size:13px; font-weight:600; color:var(--white); margin-bottom:3px; }
+  .scenario-desc { font-size:11px; color:var(--muted); line-height:1.4; }
+  .scenario-tag {
+    display:inline-block; margin-top:6px;
+    font-family:'DM Mono',monospace; font-size:9px;
+    padding:2px 7px; border-radius:3px;
+    border:1px solid var(--border2); color:var(--muted);
+    background:var(--surface2);
+  }
+  .scenario-tag.bpjs { color:var(--blue); border-color:rgba(37,99,235,.25); background:rgba(37,99,235,.06); }
+  .scenario-tag.swasta { color:var(--purple); border-color:rgba(124,58,237,.25); background:rgba(124,58,237,.06); }
+  .scenario-tag.gabungan { color:var(--accent); border-color:rgba(13,158,92,.25); background:var(--accent-dim); }
+  .scenario-tag.banding { color:var(--red); border-color:rgba(229,62,106,.25); background:rgba(229,62,106,.06); }
+
+  /* ── AGENT PANEL (bottom of sidebar) ── */
+  .agent-panel { border-top:1px solid var(--border); padding:12px; background:var(--surface2); }
+  .agent-panel-title { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:2px; color:var(--dim); text-transform:uppercase; margin-bottom:10px; }
+  .agent-status { display:flex; align-items:center; gap:8px; padding:5px 0; }
+  .agent-dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+  .agent-dot.active { animation:blink 1.5s infinite; }
+  .agent-dot.idle { background:var(--border2); }
+  .agent-name { font-size:11px; color:var(--white); flex:1; }
+  .agent-state { font-family:'DM Mono',monospace; font-size:9px; color:var(--muted); }
+
+  /* ── MAIN AREA ── */
+  .main { display:flex; flex-direction:column; overflow:hidden; }
+
+  /* ── CASE HEADER ── */
+  .case-header {
+    padding:12px 20px;
+    border-bottom:1px solid var(--border);
+    background:var(--surface);
+    display:flex; align-items:center; gap:12px;
+    box-shadow:0 1px 3px rgba(0,0,0,0.04);
+  }
+  .case-info { flex:1; }
+  .case-title { font-family:'Syne',sans-serif; font-size:14px; font-weight:700; color:var(--white); }
+  .case-meta { font-size:11px; color:var(--muted); margin-top:2px; }
+  .case-progress { display:flex; gap:4px; align-items:center; }
+  .progress-step {
+    width:28px; height:4px; border-radius:2px;
+    background:var(--border2); transition:background .4s;
+  }
+  .progress-step.done { background:var(--accent2); }
+  .progress-step.active { background:var(--accent-vivid); animation:pulse-bar 1.5s infinite; }
+  @keyframes pulse-bar { 0%,100%{opacity:1} 50%{opacity:.5} }
+
+  /* ── SPLIT VIEW ── */
+  .split-view { flex:1; display:grid; grid-template-columns:1fr 340px; overflow:hidden; }
+
+  /* ── CHAT (WhatsApp Light style) ── */
+  .chat-pane {
+    background:var(--wa-bg);
+    display:flex; flex-direction:column;
+    position:relative; overflow:hidden;
+  }
+  /* WA light pattern bg */
+  .chat-pane::before {
+    content:''; position:absolute; inset:0;
+    background-image:url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23000000' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    pointer-events:none;
+  }
+  .chat-wa-header {
+    background:var(--wa-header);
+    padding:10px 16px;
+    display:flex; align-items:center; gap:12px;
+    position:relative; z-index:2;
+    box-shadow:0 1px 4px rgba(0,0,0,0.15);
+  }
+  .wa-avatar {
+    width:40px; height:40px; border-radius:50%;
+    background:linear-gradient(135deg,#0D9E5C,#10B870);
+    display:flex; align-items:center; justify-content:center;
+    font-size:18px; flex-shrink:0;
+    box-shadow:0 2px 6px rgba(0,0,0,0.2);
+  }
+  .wa-name { font-size:14px; font-weight:600; color:#FFFFFF; }
+  .wa-status { font-size:11px; color:rgba(255,255,255,0.75); }
+  .chat-messages {
+    flex:1; overflow-y:auto; padding:16px;
+    display:flex; flex-direction:column; gap:4px;
+    position:relative; z-index:1;
+  }
+  .chat-messages::-webkit-scrollbar { width:3px; }
+  .chat-messages::-webkit-scrollbar-thumb { background:var(--border2); }
+  .msg { display:flex; flex-direction:column; max-width:75%; animation:msgIn .25s ease; }
+  @keyframes msgIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+  .msg.in { align-self:flex-start; }
+  .msg.out { align-self:flex-end; }
+  .msg-bubble {
+    padding:8px 12px; border-radius:8px;
+    font-size:13px; line-height:1.5;
+    box-shadow:0 1px 2px rgba(0,0,0,0.1);
+  }
+  .msg.in .msg-bubble { background:var(--wa-bubble-in); color:var(--wa-text-in); border-bottom-left-radius:2px; }
+  .msg.out .msg-bubble { background:var(--wa-bubble-out); color:var(--wa-text-out); border-bottom-right-radius:2px; }
+  .msg-time { font-size:10px; color:var(--wa-muted); margin-top:2px; padding:0 4px; }
+  .msg.out .msg-time { text-align:right; }
+  .msg-sender { font-size:10px; color:var(--accent); font-weight:700; margin-bottom:2px; padding:0 4px; }
+  .typing-indicator {
+    display:flex; align-items:center; gap:4px;
+    background:var(--wa-bubble-in); padding:10px 14px; border-radius:8px; border-bottom-left-radius:2px;
+    width:56px; align-self:flex-start;
+    box-shadow:0 1px 2px rgba(0,0,0,0.1);
+  }
+  .typing-dot { width:6px; height:6px; border-radius:50%; background:#aaa; animation:typingDot 1.2s infinite; }
+  .typing-dot:nth-child(2) { animation-delay:.2s; }
+  .typing-dot:nth-child(3) { animation-delay:.4s; }
+  @keyframes typingDot { 0%,80%,100%{transform:scale(.7);opacity:.5} 40%{transform:scale(1);opacity:1} }
+  .chat-input-bar {
+    background:#F0F2F5;
+    padding:10px 14px;
+    display:flex; align-items:center; gap:10px;
+    position:relative; z-index:2;
+    border-top:1px solid var(--border);
+  }
+  .chat-input {
+    flex:1; background:#FFFFFF; border:1px solid var(--border);
+    border-radius:20px; padding:10px 16px;
+    font-family:'Plus Jakarta Sans',sans-serif; font-size:13px;
+    color:var(--white); outline:none; transition:border-color .2s;
+  }
+  .chat-input:focus { border-color:var(--accent); }
+  .chat-input::placeholder { color:var(--dim); }
+  .send-btn {
+    width:40px; height:40px; border-radius:50%;
+    background:var(--wa-green); border:none; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    font-size:16px; transition:all .2s;
+    flex-shrink:0; color:white;
+    box-shadow:0 2px 6px rgba(18,140,126,0.3);
+  }
+  .send-btn:hover { background:#0a7a70; transform:scale(1.05); }
+  .quick-replies {
+    display:flex; flex-wrap:wrap; gap:6px;
+    padding:8px 14px 0;
+    position:relative; z-index:2;
+    background:rgba(240,242,245,0.8);
+  }
+  .qr-btn {
+    background:#FFFFFF; border:1px solid rgba(18,140,126,.4);
+    color:var(--wa-green); font-size:12px; padding:5px 12px; border-radius:16px;
+    cursor:pointer; transition:all .2s; font-family:'Plus Jakarta Sans',sans-serif;
+    font-weight:500; box-shadow:0 1px 3px rgba(0,0,0,0.08);
+  }
+  .qr-btn:hover { background:rgba(18,140,126,.08); border-color:var(--wa-green); }
+  .date-divider {
+    text-align:center; font-size:11px; color:var(--wa-muted);
+    margin:8px 0; padding:4px 12px;
+    background:rgba(255,255,255,0.75); border-radius:10px;
+    align-self:center; box-shadow:0 1px 2px rgba(0,0,0,0.06);
+  }
+
+  /* ── AGENT ACTIVITY PANE ── */
+  .activity-pane {
+    background:var(--surface);
+    border-left:1px solid var(--border);
+    display:flex; flex-direction:column; overflow:hidden;
+    box-shadow:-1px 0 4px rgba(0,0,0,0.04);
+  }
+  .activity-header {
+    padding:14px 16px; border-bottom:1px solid var(--border);
+    font-family:'Syne',sans-serif; font-size:12px; font-weight:700;
+    letter-spacing:2px; color:var(--muted); text-transform:uppercase;
+    background:var(--surface2);
+  }
+  .activity-feed { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .activity-feed::-webkit-scrollbar { width:3px; }
+  .activity-feed::-webkit-scrollbar-thumb { background:var(--border2); }
+  .activity-item {
+    background:var(--surface2); border:1px solid var(--border);
+    border-radius:8px; padding:10px 12px;
+    animation:msgIn .3s ease;
+    box-shadow:0 1px 3px rgba(0,0,0,0.04);
+  }
+  .activity-item.highlight { border-color:rgba(13,158,92,.3); background:rgba(13,158,92,.06); }
+  .activity-item.warning { border-color:rgba(229,62,106,.3); background:rgba(229,62,106,.05); }
+  .activity-top { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+  .activity-agent {
+    font-size:10px; font-weight:600; font-family:'DM Mono',monospace;
+    padding:2px 6px; border-radius:3px;
+  }
+  .activity-time { font-family:'DM Mono',monospace; font-size:9px; color:var(--dim); margin-left:auto; }
+  .activity-text { font-size:11px; color:var(--muted); line-height:1.5; }
+  .activity-detail { font-family:'DM Mono',monospace; font-size:10px; color:var(--accent); margin-top:4px; }
+
+  /* Metric mini cards */
+  .metrics-mini { padding:12px; border-top:1px solid var(--border); display:grid; grid-template-columns:1fr 1fr; gap:8px; background:var(--surface2); }
+  .metric-mini { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:10px; box-shadow:0 1px 3px rgba(0,0,0,0.04); }
+  .metric-mini-val { font-family:'Syne',sans-serif; font-size:18px; font-weight:800; color:var(--accent); }
+  .metric-mini-label { font-size:10px; color:var(--muted); margin-top:2px; }
+
+  /* ── SCENARIO CONTROLS ── */
+  .scenario-controls { padding:10px 12px; border-top:1px solid var(--border); }
+  .reset-btn {
+    width:100%; padding:8px; border-radius:6px;
+    background:var(--surface); border:1px solid var(--border2);
+    color:var(--muted); font-size:11px; cursor:pointer;
+    font-family:'Plus Jakarta Sans',sans-serif; transition:all .2s;
+    font-weight:500;
+  }
+  .reset-btn:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-dim); }
+
+  /* Scrollbar global */
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--border2); border-radius:2px; }
+
+  /* doc card */
+  .doc-card {
+    background:var(--surface2); border:1px solid var(--border);
+    border-radius:8px; padding:10px 12px; margin-top:6px;
+    display:flex; align-items:center; gap:10px;
+    box-shadow:0 1px 3px rgba(0,0,0,0.06);
+  }
+  .doc-icon { font-size:20px; }
+  .doc-name { font-size:12px; font-weight:600; color:var(--white); }
+  .doc-meta { font-size:10px; color:var(--muted); }
+
+  /* probability badge */
+  .prob-badge {
+    display:inline-flex; align-items:center; gap:6px;
+    background:rgba(13,158,92,.12); border:1px solid rgba(13,158,92,.3);
+    border-radius:20px; padding:4px 12px; margin-top:6px;
+    font-size:12px; font-weight:600; color:var(--accent);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="logo"><div class="logo-dot"></div>KlaimAI</div>
+    <div style="font-family:'Syne',sans-serif;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:1px;letter-spacing:2px;">DEMO PROTOTIPE INTERAKTIF</div>
+    <div class="topbar-badges">
+      <span class="badge live">● LIVE DEMO</span>
+      <span class="badge">Paperclip AI</span>
+      <span class="badge">7 Agents</span>
+    </div>
+  </header>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-title">Pilih Skenario</div>
+    </div>
+    <div class="scenario-list" id="scenarioList">
+      <div class="scenario-item active" onclick="loadScenario(0)">
+        <div class="scenario-name">Rawat Inap BPJS</div>
+        <div class="scenario-desc">Klaim rawat inap standar via BPJS Kesehatan dengan dokumen lengkap</div>
+        <span class="scenario-tag bpjs">BPJS</span>
+      </div>
+      <div class="scenario-item" onclick="loadScenario(1)">
+        <div class="scenario-name">Klaim Swasta — Asuransi AIA</div>
+        <div class="scenario-desc">Klaim rawat inap asuransi swasta, ada exclusion yang perlu dicek</div>
+        <span class="scenario-tag swasta">SWASTA</span>
+      </div>
+      <div class="scenario-item" onclick="loadScenario(2)">
+        <div class="scenario-name">Koordinasi BPJS + Swasta</div>
+        <div class="scenario-desc">Klaim CoB (Coordination of Benefit) dua lapis: BPJS + Prudential</div>
+        <span class="scenario-tag gabungan">GABUNGAN</span>
+      </div>
+      <div class="scenario-item" onclick="loadScenario(3)">
+        <div class="scenario-name">Klaim Ditolak → Banding</div>
+        <div class="scenario-desc">Eskalasi Agent aktif — klaim ditolak, siapkan surat keberatan ke asuransi</div>
+        <span class="scenario-tag banding">BANDING</span>
+      </div>
+    </div>
+
+    <div class="agent-panel">
+      <div class="agent-panel-title">Status Agent</div>
+      <div id="agentStatuses"></div>
+    </div>
+
+    <div class="scenario-controls">
+      <button class="reset-btn" onclick="resetScenario()">↺ Reset Skenario</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <!-- Case Header -->
+    <div class="case-header">
+      <div class="case-info">
+        <div class="case-title" id="caseTitle">Kasus #KL-2024-001 — Rawat Inap BPJS</div>
+        <div class="case-meta" id="caseMeta">Budi Santoso · BPJS · RS Pondok Indah · 3 hari rawat inap</div>
+      </div>
+      <div class="case-progress" id="caseProgress"></div>
+    </div>
+
+    <!-- Split View -->
+    <div class="split-view">
+      <!-- Chat Pane -->
+      <div class="chat-pane">
+        <div class="chat-wa-header">
+          <div class="wa-avatar">🤖</div>
+          <div>
+            <div class="wa-name">KlaimAI Assistant</div>
+            <div class="wa-status">● Online — Siap membantu klaim Anda</div>
+          </div>
+        </div>
+        <div class="quick-replies" id="quickReplies"></div>
+        <div class="chat-messages" id="chatMessages"></div>
+        <div class="chat-input-bar">
+          <input class="chat-input" id="chatInput" placeholder="Ketik pesan..." onkeydown="if(event.key==='Enter')sendMessage()"/>
+          <button class="send-btn" onclick="sendMessage()">➤</button>
+        </div>
+      </div>
+
+      <!-- Activity Pane -->
+      <div class="activity-pane">
+        <div class="activity-header">Agent Activity Log</div>
+        <div class="activity-feed" id="activityFeed"></div>
+        <div class="metrics-mini">
+          <div class="metric-mini"><div class="metric-mini-val" id="metricProb">—</div><div class="metric-mini-label">Prob. Diterima</div></div>
+          <div class="metric-mini"><div class="metric-mini-val" id="metricDocs">0/0</div><div class="metric-mini-label">Dokumen</div></div>
+          <div class="metric-mini"><div class="metric-mini-val" id="metricETA">—</div><div class="metric-mini-label">Estimasi Selesai</div></div>
+          <div class="metric-mini"><div class="metric-mini-val" id="metricVal">—</div><div class="metric-mini-label">Est. Nilai Klaim</div></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+</div>
+
+<script>
+// ─── DATA ──────────────────────────────────────────────────────────────────
+const AGENTS = [
+  { id:'orchestrator', name:'Orchestrator', color:'#2DFF7A', icon:'🧠' },
+  { id:'intake',       name:'Intake Agent', color:'#5BC4FF', icon:'📥' },
+  { id:'policy',       name:'Policy Reader',color:'#C090FF', icon:'📖' },
+  { id:'doc',          name:'Doc Agent',    color:'#FFA030', icon:'📄' },
+  { id:'submit',       name:'Submit Agent', color:'#FFE566', icon:'📤' },
+  { id:'followup',     name:'Follow-up',    color:'#2DFF7A', icon:'🔔' },
+  { id:'escalation',   name:'Escalation',   color:'#FF5A72', icon:'⚖️' },
+];
+
+const SCENARIOS = [
+  // ── 0: BPJS ────────────────────────────────────────────────────────
+  {
+    title: 'Kasus #KL-2024-001 — Rawat Inap BPJS',
+    meta:  'Budi Santoso · BPJS · RS Pondok Indah · 3 hari rawat inap',
+    quickReplies: ['Mulai klaim BPJS','Saya punya dokumen','Cek status klaim','Butuh bantuan'],
+    steps: [
+      {
+        trigger: null,
+        agentStates: {orchestrator:'idle',intake:'idle',policy:'idle',doc:'idle',submit:'idle',followup:'idle',escalation:'idle'},
+        messages: [
+          { role:'in', agent:'Intake Agent', text:'Selamat datang di KlaimAI! 👋\n\nSaya akan membantu Anda menyelesaikan klaim asuransi dengan mudah dan cepat.\n\nMohon ceritakan kebutuhan klaim Anda — jenis asuransi apa yang ingin diklaim?', delay:500 },
+        ],
+        activities: [
+          { agent:'orchestrator', color:'#2DFF7A', text:'Kasus baru diterima. Mendelegasikan ke Intake Agent.', detail:'CASE_ID: KL-2024-001', highlight:true },
+        ],
+        metrics: { prob:'—', docs:'0/6', eta:'~5 hari', val:'—' },
+        progress: [0,0,0,0,0,0],
+        qr: ['Klaim BPJS rawat inap','Klaim asuransi swasta','Keduanya (BPJS + swasta)'],
+      },
+      {
+        trigger: 'Klaim BPJS rawat inap',
+        agentStates: {orchestrator:'routing',intake:'active',policy:'idle',doc:'idle',submit:'idle',followup:'idle',escalation:'idle'},
+        messages: [
+          { role:'out', text:'Klaim BPJS rawat inap', delay:0 },
+          { role:'typing', delay:400 },
+          { role:'in', agent:'Intake Agent', text:'Baik! Saya akan membantu klaim BPJS rawat inap Anda 🏥\n\nBeberapa pertanyaan cepat:\n\n1️⃣ Siapa nama lengkap peserta BPJS?\n2️⃣ Nomor kartu BPJS?\n3️⃣ Nama rumah sakit & tanggal masuk?', delay:1800 },
+        ],
+        activities: [
+          { agent:'intake', color:'#5BC4FF', text:'Memulai wawancara intake. Mengumpulkan data peserta BPJS.', detail:'MODE: BPJS_RAWAT_INAP' },
+        ],
+        metrics: { prob:'—', docs:'0/6', eta:'~5 hari', val:'—' },
+        progress: [1,0,0,0,0,0],
+        qr: ['Budi Santoso, 0001234567890, RS Pondok Indah, 10 April'],
+      },
+      {
+        trigger: 'Budi Santoso, 0001234567890, RS Pondok Indah, 10 April',
+        agentStates: {orchestrator:'monitoring',intake:'processing',policy:'active',doc:'idle',submit:'idle',followup:'idle',escalation:'idle'},
+        messages: [
+          { role:'out', text:'Budi Santoso, 0001234567890, RS Pondok Indah, 10 April', delay:0 },
+          { role:'typing', delay:400 },
+          { role:'in', agent:'Intake Agent', text:'Terima kasih, Pak Budi! ✅\n\nData diterima:\n• Peserta: Budi Santoso\n• No. BPJS: 0001234567890\n• RS: RS Pondok Indah\n• Masuk: 10 April 2026\n\nSaya sedang meneruskan ke Policy Reader Agent untuk analisis coverage...', delay:1500 },
+          { role:'typing', delay:2500 },
+          { role:'in', agent:'Policy Reader', text:'📖 Analisis Polis BPJS selesai!\n\n✅ Status: AKTIF (iuran terbayar s/d Mei 2026)\n✅ Kelas perawatan: Kelas II\n✅ Diagnosis termasuk coverage JKN\n✅ Masa tunggu: sudah terpenuhi\n\nEstimasi biaya yang ditanggung BPJS: Rp 12–18 juta', delay:2500 },
+          { role:'prob', delay:3500 },
+        ],
+        activities: [
+          { agent:'intake', color:'#5BC4FF', text:'Data intake selesai. Ticket dibuat di Paperclip.', detail:'TICKET: KL-2024-001 CREATED' },
+          { agent:'policy', color:'#C090FF', text:'Mengambil data BPJS dari knowledge base. Memverifikasi status kepesertaan.', detail:'BPJS_CHECK: ACTIVE' },
+          { agent:'policy', color:'#C090FF', text:'Analisis coverage selesai. Klaim layak diproses.', detail:'PROBABILITY: 92%', highlight:true },
+        ],
+        metrics: { prob:'92%', docs:'0/7', eta:'~4 hari', val:'Rp 12-18 Jt' },
+        progress: [1,1,0,0,0,0],
+        qr: ['Lanjut ke checklist dokumen','Apa saja yang harus saya siapkan?'],
+      },
+      {
+        trigger: 'Apa saja yang harus saya siapkan?',
+        agentStates: {orchestrator:'monitoring',intake:'idle',policy:'done',doc:'active',submit:'idle',followup:'idle',escalation:'idle'},
+        messages: [
+          { role:'out', text:'Apa saja yang harus saya siapkan?', delay:0 },
+          { role:'typing', delay:400 },
+          { role:'in', agent:'Doc Agent', text:'📋 Checklist Dokumen Klaim BPJS Rawat Inap\n\n✅ Fotokopi KTP\n✅ Kartu BPJS aktif\n✅ Surat Rujukan dari FKTP (Puskesmas)\n⬜ Resume Medis dari RS\n⬜ Kuitansi biaya rumah sakit (asli)\n⬜ SEP (Surat Eligibilitas Peserta)\n⬜ Formulir klaim BPJS (saya bantu isi)\n\n3 dokumen sudah ada ✅, 4 lagi perlu dilengkapi.', delay:1500 },
+          { role:'doc', delay:2200 },
+        ],
+        activities: [
+          { agent:'doc', color:'#FFA030', text:'Membuat checklist dokumen spesifik untuk klaim BPJS rawat inap.', detail:'CHECKLIST: 7 items, 3 ready' },
+          { agent:'doc', color:'#FFA030', text:'Formulir klaim BPJS disiapkan untuk auto-fill berdasarkan data intake.', detail:'FORM: bpjs_klaim_form_v2.pdf' },
+        ],
+        metrics: { prob:'92%', docs:'3/7', eta:'~3 hari', val:'Rp 12-18 Jt' },
+        progress: [1,1,1,0,0,0],
+        qr: ['Dokumen sudah lengkap','Saya perlu bantuan resume medis'],
+      },
+      {
+        trigger: 'Dokumen sudah lengkap',
+        agentStates: {orchestrator:'monitoring',intake:'idle',policy:'done',doc:'done',submit:'active',followup:'active',escalation:'idle'},
+        messages: [
+          { role:'out', text:'Dokumen sudah lengkap semua!', delay:0 },
+          { role:'typing', delay:400 },
+          { role:'in', agent:'Doc Agent', text:'Bagus! 🎉 Saya sedang melakukan QC akhir pada semua dokumen...\n\n✅ Nama konsisten di semua dokumen\n✅ Tanggal masuk/keluar sesuai\n✅ Kode ICD-10 sesuai diagnosa\n✅ Semua kolom wajib terisi\n✅ Formulir BPJS sudah diisi otomatis\n\nPaket dokumen siap disubmit! 📦', delay:1500 },
+          { role:'typing', delay:2800 },
+          { role:'in', agent:'Submit Agent', text:'📤 Instruksi Submit:\n\n1. Kunjungi kantor BPJS terdekat atau upload di mobile JKN\n2. Bawa semua dokumen yang sudah saya siapkan\n3. Nomor antrian bisa diambil online di aplikasi Mobile JKN\n\nSaya akan memantau status klaim Anda dan update setiap 2 hari ya! 🔔', delay:2800 },
+        ],
+        activities: [
+          { agent:'doc', color:'#FFA030', text:'QC dokumen selesai. 100% dokumen valid dan konsisten.', detail:'QC_STATUS: PASSED ✓', highlight:true },
+          { agent:'submit', color:'#FFE566', text:'Paket dokumen dikunci. Instruksi submit dikirim ke klien.', detail:'SUBMIT_METHOD: OFFLINE/MOBILE_JKN' },
+          { agent:'followup', color:'#2DFF7A', text:'Follow-up schedule dibuat. Reminder pertama dalam 2 hari.', detail:'NEXT_FOLLOWUP: 12 April 2026' },
+        ],
+        metrics: { prob:'92%', docs:'7/7', eta:'~3 hari', val:'Rp 12-18 Jt' },
+        progress: [1,1,1,1,1,0],
+        qr: ['Terima kasih!','Bagaimana cara pantau status?'],
+      },
+      {
+        trigger: 'Bagaimana cara pantau status?',
+        agentStates: {orchestrator:'monitoring',intake:'idle',policy:'done',doc:'done',submit:'monitoring',followup:'active',escalation:'idle'},
+        messages: [
+          { role:'out', text:'Bagaimana cara pantau status klaim saya?', delay:0 },
+          { role:'typing', delay:400 },
+          { role:'in', agent:'Follow-up', text:'🔔 Saya (Follow-up Agent) yang akan memantau klaim Anda!\n\nJadwal follow-up otomatis:\n• Hari +1: Konfirmasi penerimaan dokumen ke BPJS\n• Hari +3: Cek status review\n• Hari +7: Eskalasi jika belum ada update\n\nAnda akan dapat notifikasi WhatsApp dari saya setiap ada perkembangan 📱\n\nEstimasi klaim cair: 3–5 hari kerja ⚡', delay:1500 },
+          { role:'typing', delay:2800 },
+          { role:'in', agent:'Orchestrator', text:'✅ Kasus KL-2024-001 dalam pemantauan aktif.\n\nRingkasan:\n💰 Est. nilai klaim: Rp 12–18 juta\n📊 Probabilitas diterima: 92%\n⏱ Estimasi selesai: 3–5 hari kerja\n\nSemoga cepat cair ya, Pak Budi! Kami selalu siap membantu 🙏', delay:2800 },
+        ],
+        activities: [
+          { agent:'followup', color:'#2DFF7A', text:'Follow-up aktif. Email konfirmasi dikirim ke BPJS Pondok Indah.', detail:'EMAIL_SENT: bpjs-ponin@bpjs.go.id' },
+          { agent:'orchestrator', color:'#2DFF7A', text:'Kasus KL-2024-001 status: SUBMITTED & MONITORING', detail:'STATUS: IN_PROGRESS ✓', highlight:true },
+        ],
+        metrics: { prob:'92%', docs:'7/7', eta:'3-5 hari', val:'Rp 12-18 Jt' },
+        progress: [1,1,1,1,1,1],
+        qr: ['Mulai skenario baru','Reset demo'],
+      },
+    ]
+  },
+  // ── 1: SWASTA ───────────────────────────────────────────────────────
+  {
+    title: 'Kasus #KL-2024-002 — Klaim AIA Health Secure',
+    meta:  'Siti Rahayu · AIA Health Secure · RS Siloam · 5 hari rawat inap',
+    quickReplies: ['Mulai klaim AIA','Cek polis saya','Upload dokumen'],
+    steps: [
+      {
+        trigger: null,
+        agentStates: {orchestrator:'idle',intake:'idle',policy:'idle',doc:'idle',submit:'idle',followup:'idle',escalation:'idle'},
+        messages: [
+          { role:'in', agent:'Intake Agent', text:'Halo! Saya KlaimAI Assistant 👋\n\nSaya akan membantu klaim asuransi swasta Anda dengan cepat dan tepat.\n\nKlaim dari perusahaan asuransi mana yang ingin diproses?', delay:500 },
+        ],
+        activities: [
+          { agent:'orchestrator', color:'#2DFF7A', text:'Kasus #KL-2024-002 diterima. Mode: Asuransi Swasta.', detail:'CASE_ID: KL-2024-002', highlight:true },
+        ],
+        metrics: { prob:'—', docs:'0/9', eta:'~7 hari', val:'—' },
+        progress: [0,0,0,0,0,0],
+        qr: ['AIA','Prudential','Allianz','Manulife'],
+      },
+      {
+        trigger: 'AIA',
+        agentStates: {orchestrator:'routing',intake:'active',policy:'active',doc:'idle',submit:'idle',followup:'idle',escalation:'idle'},
+        messages: [
+          { role:'out', text:'AIA Health Secure', delay:0 },
+          { role:'typing', delay:400 },
+          { role:'in', agent:'Policy Reader', text:'📖 Menganalisis polis AIA Health Secure...\n\n⚠️ Perhatian — saya menemukan beberapa hal penting:\n\n✅ Polis aktif hingga Des 2026\n✅ Limit tahunan: Rp 500 juta\n✅ Rawat inap: ditanggung\n⚠️ Pre-existing disease: 12 bulan waiting period\n⚠️ Diagnosa mental health: tidak ditanggung\n\nApakah diagnosa Ibu berhubungan dengan kondisi sebelumnya?', delay:1500 },
+        ],
+        activities: [
+          { agent:'policy', color:'#C090FF', text:'Membaca polis AIA Health Secure dari knowledge base. Mendeteksi exclusion clauses.', detail:'EXCLUSIONS_FOUND: 2', highlight:false, warning:true },
+          { agent:'policy', color:'#C090FF', text:'Waiting period check: 12 bulan sejak polis aktif untuk pre-existing conditions.', detail:'POLICY_START: Jan 2025' },
+        ],
+        metrics: { prob:'78%', docs:'0/9', eta:'~6 hari', val:'—' },
+        progress: [1,0,0,0,0,0],
+        qr: ['Tidak, ini sakit baru','Harus saya jawab apa?'],
+      },
+      {
+        trigger: 'Tidak, ini sakit baru',
+        agentStates: {orchestrator:'monitoring',intake:'active',policy:'processing',doc:'idle',submit:'idle',followup:'idle',escalation:'idle'},
+        messages: [
+          { role:'out', text:'Tidak, ini kondisi baru, bukan pre-existing', delay:0 },
+          { role:'typing', delay:500 },
+          { role:'in', agent:'Policy Reader', text:'✅ Baik! Karena bukan pre-existing condition, klaim Anda kemungkinan besar akan diterima.\n\nAnalisis final:\n💰 Est. coverage: Rp 45–65 juta\n📊 Probabilitas diterima: 85%\n\nSekarang saya perlu beberapa info:\n• Nama tertanggung & nomor polis\n• Nama RS & tanggal masuk/keluar\n• Diagnosa dari dokter (kode ICD-10)', delay:1800 },
+        ],
+        activities: [
+          { agent:'policy', color:'#C090FF', text:'Pre-existing check: CLEAR. Diagnosa masuk dalam coverage AIA.', detail:'COVERAGE: APPLICABLE ✓', highlight:true },
+          { agent:'policy', color:'#C090FF', text:'Estimasi nilai klaim dihitung berdasarkan tarif RS Siloam kelas VIP.', detail:'EST_VALUE: Rp 45-65M' },
+        ],
+        metrics: { prob:'85%', docs:'0/9', eta:'~6 hari', val:'Rp 45-65 Jt' },
+        progress: [1,1,0,0,0,0],
+        qr: ['Siti Rahayu, polis AIA-789012, RS Siloam 5-10 April, Appendicitis'],
+      },
+      {
+        trigger: 'Siti Rahayu, polis AIA-789012, RS Siloam 5-10 April, Appendicitis',
+        agentStates: {orchestrator:'monitoring',intake:'done',policy:'done',doc:'active',submit:'idle',followup:'idle',escalation:'idle'},
+        messages: [
+          { role:'out', text:'Siti Rahayu, polis AIA-789012, RS Siloam 5-10 April, diagnosis Appendicitis akut', delay:0 },
+          { role:'typing', delay:600 },
+          { role:'in', agent:'Doc Agent', text:'📋 Checklist Dokumen Klaim AIA — Rawat Inap:\n\n⬜ Formulir klaim AIA (saya siapkan otomatis)\n⬜ Kartu polis AIA asli + fotokopi\n⬜ Resume medis RS Siloam\n⬜ Laporan operasi (jika ada tindakan bedah)\n⬜ Hasil lab & pemeriksaan penunjang\n⬜ Kuitansi RS asli + rincian biaya\n⬜ Surat keterangan dokter bedah\n⬜ KTP tertanggung\n⬜ Nomor rekening untuk reimburse\n\n9 dokumen diperlukan. Saya sedang mengisi formulir AIA secara otomatis...', delay:1800 },
+          { role:'doc-ai', delay:2500 },
+        ],
+        activities: [
+          { agent:'doc', color:'#FFA030', text:'Checklist 9 dokumen AIA dibuat. Template formulir klaim AIA v2024 diload.', detail:'FORM: AIA_CLAIM_2024.pdf' },
+          { agent:'doc', color:'#FFA030', text:'Auto-fill formulir: nama, no polis, diagnosa, kode ICD-10 K37 (Appendicitis) terisi.', detail:'AUTOFILL: 80% complete' },
+        ],
+        metrics: { prob:'85%', docs:'1/9', eta:'~5 hari', val:'Rp 45-65 Jt' },
+        progress: [1,1,1,0,0,0],
+        qr: ['Unduh formulir yang sudah diisi','Lanjut submit'],
+      },
+    ]
+  },
+  // ── 2: GABUNGAN ─────────────────────────────────────────────────────
+  {
+    title: 'Kasus #KL-2024-003 — CoB BPJS + Prudential',
+    meta:  'Andi Wijaya · BPJS Kelas I + PRU Personal Health · RS Premier Bintaro',
+    quickReplies: ['Mulai klaim CoB','Jelaskan CoB ke saya'],
+    steps: [
+      {
+        trigger: null,
+        agentStates: {orchestrator:'idle',intake:'idle',policy:'idle',doc:'idle',submit:'idle',followup:'idle',escalation:'idle'},
+        messages: [
+          { role:'in', agent:'Intake Agent', text:'Halo! KlaimAI siap membantu 🤖\n\nAnda memiliki dua asuransi sekaligus — BPJS + Prudential. Ini bagus karena bisa mengoptimalkan coverage!\n\nProses ini disebut Coordination of Benefit (CoB). BPJS akan bayar tagihan dasar, lalu Prudential menutupi sisanya.\n\nMau mulai proses klaim CoB?', delay:500 },
+        ],
+        activities: [
+          { agent:'orchestrator', color:'#2DFF7A', text:'Mode CoB (Coordination of Benefit) aktif. Membutuhkan koordinasi 2 jalur klaim.', detail:'MODE: BPJS + PRUDENTIAL CoB', highlight:true },
+          { agent:'policy', color:'#C090FF', text:'Loading knowledge base: BPJS JKN + Prudential PRU Personal Health 2024.', detail:'KB_LOADED: 2 policies' },
+        ],
+        metrics: { prob:'—', docs:'0/12', eta:'~7 hari', val:'—' },
+        progress: [0,0,0,0,0,0],
+        qr: ['Ya, mulai proses CoB','Jelaskan manfaat CoB dulu'],
+      },
+      {
+        trigger: 'Jelaskan manfaat CoB dulu',
+        agentStates: {orchestrator:'idle',intake:'active',policy:'active',doc:'idle',submit:'idle',followup:'idle',escalation:'idle'},
+        messages: [
+          { role:'out', text:'Jelaskan manfaat CoB dulu', delay:0 },
+          { role:'typing', delay:500 },
+          { role:'in', agent:'Policy Reader', text:'📊 Manfaat Klaim CoB (BPJS + Prudential):\n\n🏥 Tanpa CoB:\n• Bayar sendiri selisih biaya RS Premier: ~Rp 15-25 juta\n\n✅ Dengan CoB:\n• BPJS bayar: tarif INA-CBGs ~Rp 8-12 juta\n• Prudential bayar: selisih kelas kamar + obat di luar formularium\n• Anda bayar sendiri: Rp 0 – 2 juta (atau bahkan 0!)\n\n💡 CoB bisa menghemat puluhan juta rupiah! Saya akan urus kedua klaim sekaligus.', delay:1500 },
+        ],
+        activities: [
+          { agent:'policy', color:'#C090FF', text:'Simulasi CoB selesai. Potensi penghematan klien: Rp 13–25 juta.', detail:'CoB_SAVING: Rp 13-25M', highlight:true },
+        ],
+        metrics: { prob:'88%', docs:'0/12', eta:'~7 hari', val:'Rp 20-35 Jt' },
+        progress: [1,1,0,0,0,0],
+        qr: ['Bagus! Mulai proses sekarang'],
+      },
+      {
+        trigger: 'Bagus! Mulai proses sekarang',
+        agentStates: {orchestrator:'active',intake:'active',policy:'done',doc:'active',submit:'idle',followup:'idle',escalation:'idle'},
+        messages: [
+          { role:'out', text:'Bagus! Mulai proses CoB sekarang', delay:0 },
+          { role:'typing', delay:500 },
+          { role:'in', agent:'Orchestrator', text:'⚡ Saya akan koordinasikan dua jalur klaim sekaligus:\n\n📋 Jalur 1 — BPJS:\n• Submit ke kantor BPJS dengan dokumen standar\n• Dapatkan Surat Perincian Biaya dari RS\n\n📋 Jalur 2 — Prudential:\n• Submit ke Prudential setelah BPJS selesai\n• Sertakan EOB (Explanation of Benefits) dari BPJS\n\nDoc Agent sedang menyiapkan 12 dokumen untuk kedua jalur...', delay:1800 },
+        ],
+        activities: [
+          { agent:'orchestrator', color:'#2DFF7A', text:'Membuat 2 task paralel: BPJS_CLAIM dan PRUDENTIAL_CLAIM di Paperclip.', detail:'PARALLEL_TASKS: 2 created' },
+          { agent:'doc', color:'#FFA030', text:'Menyiapkan dokumen untuk 2 jalur klaim. Total 12 dokumen diperlukan.', detail:'DOCS_REQUIRED: 12 items' },
+        ],
+        metrics: { prob:'88%', docs:'0/12', eta:'~7 hari', val:'Rp 20-35 Jt' },
+        progress: [1,1,1,0,0,0],
+        qr: ['Lanjut','Butuh bantuan dokumen BPJS dulu'],
+      },
+    ]
+  },
+  // ── 3: BANDING ──────────────────────────────────────────────────────
+  {
+    title: 'Kasus #KL-2024-004 — Klaim Ditolak → Banding',
+    meta:  'Dewi Kusuma · Allianz Health Secure · Klaim ditolak — Pre-existing condition',
+    quickReplies: ['Lihat alasan penolakan','Minta banding','Laporkan ke OJK'],
+    steps: [
+      {
+        trigger: null,
+        agentStates: {orchestrator:'idle',intake:'idle',policy:'idle',doc:'idle',submit:'idle',followup:'idle',escalation:'active'},
+        messages: [
+          { role:'in', agent:'Orchestrator', text:'⚠️ Peringatan: Klaim #KL-2024-004 telah ditolak oleh Allianz.\n\nAlasan penolakan: "Pre-existing condition — Hipertensi sebelum polis aktif"\n\nSaya telah mengaktifkan Escalation Agent untuk menganalisis apakah penolakan ini valid secara hukum polis.', delay:500 },
+        ],
+        activities: [
+          { agent:'orchestrator', color:'#2DFF7A', text:'ALERT: Klaim ditolak oleh Allianz. Mengaktifkan Escalation Agent.', detail:'REJECTION_REASON: Pre-existing', highlight:false, warning:true },
+          { agent:'escalation', color:'#FF5A72', text:'Escalation Agent diaktifkan. Menganalisis validitas penolakan.', detail:'MODE: DISPUTE_ANALYSIS', highlight:true },
+        ],
+        metrics: { prob:'—', docs:'7/7', eta:'~10 hari', val:'Rp 35 Jt' },
+        progress: [1,1,1,1,1,0],
+        qr: ['Analisis penolakan sekarang','Apakah bisa dibanding?'],
+      },
+      {
+        trigger: 'Analisis penolakan sekarang',
+        agentStates: {orchestrator:'monitoring',intake:'done',policy:'active',doc:'idle',submit:'done',followup:'done',escalation:'active'},
+        messages: [
+          { role:'out', text:'Tolong analisis apakah penolakan ini valid', delay:0 },
+          { role:'typing', delay:500 },
+          { role:'in', agent:'Escalation', text:'⚖️ Analisis Penolakan Klaim:\n\nAlasan Allianz: "Hipertensi adalah pre-existing condition"\n\n📋 Fakta yang saya temukan:\n✅ Polis Ibu aktif sejak Januari 2024\n✅ Masa tunggu pre-existing: 12 bulan (sesuai polis)\n✅ Tanggal masuk RS: Maret 2026 → 26 bulan setelah polis aktif\n\n⚡ KESIMPULAN: Penolakan TIDAK VALID!\nMasa tunggu 12 bulan sudah terpenuhi. Allianz seharusnya menanggung klaim ini sesuai Pasal 12 polis Anda.', delay:1800 },
+        ],
+        activities: [
+          { agent:'escalation', color:'#FF5A72', text:'Penolakan dianalisis: TIDAK VALID. Masa tunggu sudah terpenuhi 26 bulan.', detail:'REJECTION_VALID: FALSE', highlight:true },
+          { agent:'policy', color:'#C090FF', text:'Memeriksa Pasal 12 polis Allianz Health Secure tentang pre-existing conditions.', detail:'CLAUSE_REFERENCE: Pasal 12.3' },
+        ],
+        metrics: { prob:'87%', docs:'7/7', eta:'~10 hari', val:'Rp 35 Jt' },
+        progress: [1,1,1,1,1,0],
+        qr: ['Buat surat keberatan','Lapor ke OJK'],
+      },
+      {
+        trigger: 'Buat surat keberatan',
+        agentStates: {orchestrator:'monitoring',intake:'done',policy:'done',doc:'active',submit:'idle',followup:'idle',escalation:'active'},
+        messages: [
+          { role:'out', text:'Buat surat keberatan formal untuk Allianz', delay:0 },
+          { role:'typing', delay:500 },
+          { role:'in', agent:'Escalation', text:'📝 Menyiapkan Surat Keberatan Resmi...\n\nSaya sedang menyusun surat dengan:\n• Kronologi kasus lengkap\n• Referensi Pasal 12.3 polis Allianz\n• Data masa tunggu yang sudah terpenuhi\n• Bukti tanggal aktivasi polis vs tanggal klaim\n• Permintaan pembayaran dalam 14 hari kerja\n• Ancaman eskalasi ke OJK jika tidak direspons\n\nSurat siap dalam 2 menit...', delay:1800 },
+          { role:'typing', delay:3000 },
+          { role:'in', agent:'Escalation', text:'✅ Surat Keberatan Selesai!\n\nIsi surat mencakup:\n📌 Nomor polis & tanggal aktivasi\n📌 Kronologi rawat inap\n📌 Analisis hukum berdasarkan POJK No.69/2016\n📌 Referensi pasal polis yang dilanggar\n📌 Deadline respons: 14 hari kerja\n📌 CC ke OJK jika tidak direspons\n\nSuccessrate banding dengan surat seperti ini: ~75% 🎯', delay:3000 },
+          { role:'letter', delay:3800 },
+        ],
+        activities: [
+          { agent:'escalation', color:'#FF5A72', text:'Surat keberatan dibuat. Referensi POJK No.69/2016 dan Pasal 12.3 polis.', detail:'LETTER: keberatan_allianz_KL-2024-004.pdf' },
+          { agent:'doc', color:'#FFA030', text:'Format surat disesuaikan dengan standar surat resmi asuransi Indonesia.', detail:'FORMAT: FORMAL_DISPUTE_LETTER' },
+          { agent:'escalation', color:'#FF5A72', text:'Surat siap dikirim. Jika tidak ada respons 14 hari → OJK complaint disiapkan.', detail:'NEXT: OJK_ESCALATION (if needed)', highlight:true },
+        ],
+        metrics: { prob:'75%', docs:'8/8', eta:'~14 hari', val:'Rp 35 Jt' },
+        progress: [1,1,1,1,1,1],
+        qr: ['Kirim surat ke Allianz','Siapkan juga laporan OJK'],
+      },
+    ]
+  }
+];
+
+// ─── STATE ─────────────────────────────────────────────────────────────────
+let currentScenario = 0;
+let currentStep = 0;
+let isAnimating = false;
+
+// ─── INIT ──────────────────────────────────────────────────────────────────
+function init() {
+  renderAgentStatuses({orchestrator:'idle',intake:'idle',policy:'idle',doc:'idle',submit:'idle',followup:'idle',escalation:'idle'});
+  renderProgress([0,0,0,0,0,0]);
+  loadScenario(0);
+}
+
+// ─── LOAD SCENARIO ─────────────────────────────────────────────────────────
+function loadScenario(idx) {
+  currentScenario = idx;
+  currentStep = 0;
+  document.querySelectorAll('.scenario-item').forEach((el,i)=>el.classList.toggle('active',i===idx));
+  const sc = SCENARIOS[idx];
+  document.getElementById('caseTitle').textContent = sc.title;
+  document.getElementById('caseMeta').textContent  = sc.meta;
+  document.getElementById('chatMessages').innerHTML = '';
+  document.getElementById('activityFeed').innerHTML = '';
+  playStep(0);
+}
+
+// ─── RESET ─────────────────────────────────────────────────────────────────
+function resetScenario() { loadScenario(currentScenario); }
+
+// ─── PLAY STEP ─────────────────────────────────────────────────────────────
+async function playStep(stepIdx) {
+  if(isAnimating) return;
+  const sc = SCENARIOS[currentScenario];
+  if(stepIdx >= sc.steps.length) return;
+  isAnimating = true;
+
+  const step = sc.steps[stepIdx];
+  currentStep = stepIdx;
+
+  // Update agent statuses
+  renderAgentStatuses(step.agentStates);
+
+  // Update progress
+  renderProgress(step.progress);
+
+  // Update metrics
+  updateMetrics(step.metrics);
+
+  // Render messages
+  const chatEl = document.getElementById('chatMessages');
+  for(const msg of step.messages) {
+    await delay(msg.delay || 300);
+    if(msg.role === 'typing') {
+      const t = addTyping(chatEl);
+      await delay(msg.delay + 900);
+      t.remove();
+    } else if(msg.role === 'prob') {
+      addProbBadge(chatEl, step.metrics.prob, step.metrics.val);
+    } else if(msg.role === 'doc') {
+      addDocCard(chatEl);
+    } else if(msg.role === 'doc-ai') {
+      addDocAICard(chatEl);
+    } else if(msg.role === 'letter') {
+      addLetterCard(chatEl);
+    } else {
+      addMessage(chatEl, msg);
+    }
+  }
+
+  // Render activities
+  const feedEl = document.getElementById('activityFeed');
+  for(const act of (step.activities||[])) {
+    await delay(400);
+    addActivity(feedEl, act);
+  }
+
+  // Set quick replies
+  renderQuickReplies(sc.steps, stepIdx);
+
+  isAnimating = false;
+}
+
+// ─── SEND MESSAGE ──────────────────────────────────────────────────────────
+function sendMessage() {
+  const inp = document.getElementById('chatInput');
+  const txt = inp.value.trim();
+  if(!txt || isAnimating) return;
+  inp.value = '';
+  handleUserInput(txt);
+}
+
+function handleQR(text) {
+  if(isAnimating) return;
+  const inp = document.getElementById('chatInput');
+  inp.value = text;
+  sendMessage();
+}
+
+function handleUserInput(text) {
+  const sc = SCENARIOS[currentScenario];
+  const nextStep = currentStep + 1;
+  if(nextStep < sc.steps.length) {
+    playStep(nextStep);
+  } else {
+    // Add user message but no more steps
+    const chatEl = document.getElementById('chatMessages');
+    addMessage(chatEl, { role:'out', text });
+    setTimeout(()=>{
+      addMessage(chatEl, { role:'in', agent:'Orchestrator', text:'Terima kasih! Klik skenario lain di sidebar untuk mencoba kasus yang berbeda 😊' });
+    }, 1000);
+  }
+}
+
+// ─── RENDER HELPERS ────────────────────────────────────────────────────────
+function addMessage(el, msg) {
+  const div = document.createElement('div');
+  div.className = `msg ${msg.role === 'out' ? 'out' : 'in'}`;
+  const now = new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+  if(msg.agent) {
+    const s = document.createElement('div');
+    s.className='msg-sender'; s.textContent=msg.agent;
+    div.appendChild(s);
+  }
+  const b = document.createElement('div');
+  b.className='msg-bubble';
+  b.innerHTML = (msg.text||'').replace(/\n/g,'<br>');
+  div.appendChild(b);
+  const t = document.createElement('div');
+  t.className='msg-time'; t.textContent=now+(msg.role==='out'?' ✓✓':'');
+  div.appendChild(t);
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+function addProbBadge(el, prob, val) {
+  const wrap = document.createElement('div');
+  wrap.className='msg in';
+  const b = document.createElement('div');
+  b.style.cssText='padding:0 4px;';
+  b.innerHTML=`<div class="prob-badge">✅ Probabilitas Diterima: <strong>${prob}</strong></div>
+  <div style="margin-top:4px;font-size:11px;color:var(--muted);padding:0 4px;">Est. Nilai Coverage: ${val}</div>`;
+  wrap.appendChild(b);
+  el.appendChild(wrap);
+  el.scrollTop=el.scrollHeight;
+}
+
+function addDocCard(el) {
+  const wrap = document.createElement('div');
+  wrap.className='msg in';
+  const bub = document.createElement('div');
+  bub.className='msg-bubble';
+  bub.innerHTML=`<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">📎 Dokumen disiapkan oleh Doc Agent</div>
+  <div class="doc-card"><span class="doc-icon">📄</span><div><div class="doc-name">Formulir_Klaim_BPJS_BudiSantoso.pdf</div><div class="doc-meta">Diisi otomatis · 312 KB · Siap ditandatangani</div></div></div>
+  <div class="doc-card"><span class="doc-icon">✅</span><div><div class="doc-name">Checklist_Dokumen_Lengkap.pdf</div><div class="doc-meta">7/7 dokumen terpenuhi · QC: PASSED</div></div></div>`;
+  wrap.appendChild(bub);
+  el.appendChild(wrap);
+  el.scrollTop=el.scrollHeight;
+}
+
+function addDocAICard(el) {
+  const wrap = document.createElement('div');
+  wrap.className='msg in';
+  const bub = document.createElement('div');
+  bub.className='msg-bubble';
+  bub.innerHTML=`<div class="doc-card"><span class="doc-icon">📋</span><div><div class="doc-name">Formulir_Klaim_AIA_SitiRahayu.pdf</div><div class="doc-meta">Auto-filled 80% · Perlu tanda tangan klien</div></div></div>`;
+  wrap.appendChild(bub);
+  el.appendChild(wrap);
+  el.scrollTop=el.scrollHeight;
+}
+
+function addLetterCard(el) {
+  const wrap = document.createElement('div');
+  wrap.className='msg in';
+  const bub = document.createElement('div');
+  bub.className='msg-bubble';
+  bub.innerHTML=`<div style="font-size:12px;color:var(--red);margin-bottom:6px;">⚖️ Surat Keberatan Resmi</div>
+  <div class="doc-card" style="border-color:rgba(229,62,106,.3)"><span class="doc-icon">📜</span><div><div class="doc-name">Surat_Keberatan_Allianz_KL2024004.pdf</div><div class="doc-meta">Referensi POJK No.69/2016 · Siap kirim</div></div></div>`;
+  wrap.appendChild(bub);
+  el.appendChild(wrap);
+  el.scrollTop=el.scrollHeight;
+}
+
+function addTyping(el) {
+  const div = document.createElement('div');
+  div.className='msg in';
+  div.innerHTML='<div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>';
+  el.appendChild(div);
+  el.scrollTop=el.scrollHeight;
+  return div;
+}
+
+function addActivity(el, act) {
+  const div = document.createElement('div');
+  div.className=`activity-item${act.highlight?' highlight':''}${act.warning?' warning':''}`;
+  const ag = AGENTS.find(a=>a.id===Object.keys({orchestrator:1,intake:1,policy:1,doc:1,submit:1,followup:1,escalation:1}).find(k=>act.agent===k||act.agent===AGENTS.find(a2=>a2.id===k)?.name.toLowerCase().split(' ')[0]));
+  const agentInfo = AGENTS.find(a=>a.name.toLowerCase().includes(act.agent.toLowerCase().split(' ')[0]))||AGENTS[0];
+  div.innerHTML=`<div class="activity-top">
+    <span class="activity-agent" style="background:${agentInfo.color}20;color:${agentInfo.color}">${agentInfo.icon} ${agentInfo.name}</span>
+    <span class="activity-time">${new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</span>
+  </div>
+  <div class="activity-text">${act.text}</div>
+  ${act.detail?`<div class="activity-detail">${act.detail}</div>`:''}`;
+  el.prepend(div);
+}
+
+function renderAgentStatuses(states) {
+  const el = document.getElementById('agentStatuses');
+  el.innerHTML = AGENTS.map(ag=>{
+    const state = states[ag.id]||'idle';
+    const stateLabel = {idle:'Idle',active:'Aktif',done:'Selesai',monitoring:'Monitor',processing:'Proses',routing:'Routing'}[state]||state;
+    const isActive = ['active','processing','routing','monitoring'].includes(state);
+    return `<div class="agent-status">
+      <div class="agent-dot ${isActive?'active':'idle'}" style="background:${isActive?ag.color:'var(--dim)'}"></div>
+      <div class="agent-name">${ag.icon} ${ag.name}</div>
+      <div class="agent-state">${stateLabel}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderProgress(steps) {
+  const el = document.getElementById('caseProgress');
+  const labels = ['Intake','Analisis','Dokumen','Submit','Monitor','Selesai'];
+  el.innerHTML = steps.map((s,i)=>`<div class="progress-step ${s===2?'active':s===1?'done':''}" title="${labels[i]}"></div>`).join('');
+}
+
+function updateMetrics(m) {
+  document.getElementById('metricProb').textContent = m.prob;
+  document.getElementById('metricDocs').textContent = m.docs;
+  document.getElementById('metricETA').textContent  = m.eta;
+  document.getElementById('metricVal').textContent  = m.val;
+}
+
+function renderQuickReplies(steps, currentIdx) {
+  const nextStep = currentIdx + 1;
+  const el = document.getElementById('quickReplies');
+  el.innerHTML = '';
+  if(nextStep < steps.length && steps[nextStep].trigger) {
+    const qr = steps[nextStep];
+    const triggers = Array.isArray(qr.qr) ? qr.qr : [qr.trigger];
+    (SCENARIOS[currentScenario].steps[currentIdx].qr || [qr.trigger]).forEach(t=>{
+      if(!t) return;
+      const btn = document.createElement('button');
+      btn.className='qr-btn'; btn.textContent=t;
+      btn.onclick=()=>handleQR(t);
+      el.appendChild(btn);
+    });
+  }
+}
+
+function delay(ms) { return new Promise(r=>setTimeout(r,ms)); }
+
+// ── BOOT ───────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
